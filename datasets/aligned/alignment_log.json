@@ -1,0 +1,157 @@
+{
+  "as_of": "2026-11-28",
+  "anchor_original": "2025-09-22",
+  "anchor_source": "approval_queue.ProposedDate",
+  "offset_days": 432,
+  "rules": [
+    "Rules (see docs/build-checklist.md, Stage 1):",
+    "  * Original CSVs in datasets/ are NEVER modified. Output -> datasets/aligned/.",
+    "  * No rows added or removed. Amounts, quantities, IDs, names unchanged.",
+    "  * ONE uniform day offset applied to every date column, so the latest real",
+    "    event in the dataset lands on AS_OF (today). Relative gaps are preserved.",
+    "  * Only derived fields are recomputed from shifted dates + real rows:",
+    "      pending_payments.DaysOverdue, customer_risk_profile overdue aggregates.",
+    "  * Phone numbers normalised to E.164 (+91XXXXXXXXXX).",
+    "  * *_backup.csv files are not used (non-backup files are canonical).",
+    "  * Everything done is written to datasets/aligned/alignment_log.json."
+  ],
+  "tables": {
+    "approval_queue": {
+      "rows": 18,
+      "date_ranges": {
+        "ProposedDate": [
+          "2026-07-19",
+          "2026-11-28"
+        ]
+      }
+    },
+    "categories": {
+      "rows": 8,
+      "date_ranges": {}
+    },
+    "collections_interactions": {
+      "rows": 1117,
+      "date_ranges": {
+        "Date": [
+          "2026-07-09",
+          "2026-09-26"
+        ]
+      }
+    },
+    "customers": {
+      "rows": 1000,
+      "date_ranges": {}
+    },
+    "customer_risk_profile": {
+      "rows": 227,
+      "date_ranges": {}
+    },
+    "employees": {
+      "rows": 25,
+      "date_ranges": {
+        "HireDate": [
+          "2026-07-07",
+          "2026-07-07"
+        ]
+      }
+    },
+    "expenses": {
+      "rows": 500,
+      "date_ranges": {
+        "ExpenseDate": [
+          "2026-07-07",
+          "2026-08-06"
+        ]
+      }
+    },
+    "growth_initiatives": {
+      "rows": 7,
+      "date_ranges": {
+        "StartDate": [
+          "2026-06-26",
+          "2027-01-07"
+        ],
+        "CheckInDate": [
+          "2026-08-11",
+          "2026-09-05"
+        ]
+      }
+    },
+    "inventory": {
+      "rows": 400,
+      "date_ranges": {}
+    },
+    "invoices": {
+      "rows": 3000,
+      "date_ranges": {
+        "InvoiceDate": [
+          "2026-07-07",
+          "2026-07-31"
+        ]
+      }
+    },
+    "pending_payments": {
+      "rows": 250,
+      "date_ranges": {
+        "InvoiceDate": [
+          "2026-07-07",
+          "2026-07-23"
+        ],
+        "DueDate": [
+          "2026-07-08",
+          "2026-09-15"
+        ]
+      }
+    },
+    "price_history": {
+      "rows": 109,
+      "date_ranges": {
+        "ChangeDate": [
+          "2026-06-27",
+          "2026-10-05"
+        ]
+      }
+    },
+    "products": {
+      "rows": 400,
+      "date_ranges": {}
+    },
+    "purchase_orders": {
+      "rows": 800,
+      "date_ranges": {
+        "PODate": [
+          "2026-07-07",
+          "2026-08-06"
+        ]
+      }
+    },
+    "sales_raw": {
+      "rows": 20000,
+      "date_ranges": {
+        "SalesDate": [
+          "2026-07-07",
+          "2026-07-31"
+        ]
+      }
+    },
+    "suppliers": {
+      "rows": 40,
+      "date_ranges": {}
+    },
+    "supplier_interactions": {
+      "rows": 177,
+      "date_ranges": {
+        "Date": [
+          "2026-07-11",
+          "2026-10-05"
+        ]
+      }
+    }
+  },
+  "derived_recomputed": [
+    "customer_risk_profile.Phone taken from customers.Phone by CustomerID (21 rows differed)",
+    "pending_payments.DaysOverdue = max(0, as_of - DueDate)",
+    "customer_risk_profile.{OverdueInvoiceCount,TotalOverdueAmount,AvgDaysOverdue,MaxDaysOverdue} recomputed from pending_payments; PaymentReliabilityScore, RiskTier, PreferredChannel kept from source"
+  ],
+  "phones_unparsed": []
+}

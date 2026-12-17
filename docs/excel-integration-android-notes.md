@@ -1,0 +1,9 @@
+# Android Excel integration references
+
+This feature uses native application-owned sync, not Manus scheduling. Generated XLSX reports are downloaded into persistent app files and, on Android 10+, copied into the app-owned Downloads/VyapaarAI folder. No broad storage permission is required for app-owned Downloads entries. Android 8–9 can use the document picker to save a copy.
+
+[Android shared media and Downloads](https://developer.android.com/training/data-storage/shared/media) documents ownership, IS_PENDING and RELATIVE_PATH. [FileProvider](https://developer.android.com/reference/androidx/core/content/FileProvider) documents narrow files-path declarations and temporary read-only content URI grants. The implementation subclasses FileProvider as recommended.
+
+[Foreground service timeouts](https://developer.android.com/develop/background-work/services/fgs/timeout) documents Android 15's six-hour dataSync limit and the need to stop in onTimeout. The app's service starts from a visible user-initiated call, follows only that call, stops after completion plus a short transcript grace window, has a 30-minute per-call bound, and offers Stop sync. It does not restart on boot or use the microphone. Android can still stop the process, connectivity can fail, and final transcripts can arrive later. Foreground app sync reconciles files on return.
+
+Expected phone update cadence while the app is visible or tracking an app-started call: approximately six seconds plus backend/provider/network delay. Opening Excel is delegated to a locally installed XLSX viewer; a viewer may need reopening to see a newly replaced file. Offline access is to the last successfully downloaded snapshot, not fresh remote data. Public Downloads copies are accessible to other file apps; no phone edits are uploaded to Databricks or overwrite source data.

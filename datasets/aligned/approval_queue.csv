@@ -1,0 +1,19 @@
+ActionID,AgentType,EntityID,EntityName,ActionType,RiskTier,Status,ReasoningSummary,ProposedDate
+ACT0001,Pricing,PROD219,Demo 0001,Price change +9%,High,Pending Approval,Demo record,2026-11-26
+ACT0002,Pricing,PROD192,Demo 0002,Price change +7%,Medium,Pending Approval,Demo record,2026-11-26
+ACT0003,Pricing,PROD118,Demo 0003,Price change +5%,Medium,Pending Approval,Demo record,2026-11-26
+ACT0004,Pricing,PROD051,Demo 0004,Price change +5%,Medium,Pending Approval,Demo record,2026-11-26
+ACT0005,Pricing,PROD349,Demo 0005,Price change +9%,High,Pending Approval,Demo record,2026-11-26
+ACT0006,Pricing,PROD283,Demo 0006,Price change +12%,High,Pending Approval,Demo record,2026-11-26
+ACT0007,Supplier,SUP008,Demo 0007,Renew standing order,Low,Auto-Applied,Demo record,2026-11-27
+ACT0008,Supplier,SUP035,Demo 0008,Renew standing order,Low,Auto-Applied,Demo record,2026-11-27
+ACT0009,Supplier,SUP022,Demo 0009,Recommend supplier replacement,High,Pending Approval,Demo record,2026-11-27
+ACT0010,Supplier,SUP004,Demo 0010,Recommend supplier replacement,High,Pending Approval,Demo record,2026-11-27
+ACT0011,Collections,CUST0120,Demo 0011,Send follow-up with late fee notice,High,Pending Approval,Demo record,2026-07-28
+ACT0012,Collections,CUST0510,Demo 0012,Send follow-up with late fee notice,Medium,Pending Approval,Demo record,2026-08-08
+ACT0013,Collections,CUST0445,Demo 0013,Send follow-up with late fee notice,High,Pending Approval,Demo record,2026-07-19
+ACT0014,Collections,CUST0332,Demo 0014,Send follow-up with late fee notice,High,Pending Approval,Demo record,2026-08-01
+ACT0015,Collections,CUST0394,Demo 0015,Send follow-up with late fee notice,High,Pending Approval,Demo record,2026-08-13
+ACT0016,Collections,CUST0674,Demo 0016,Send follow-up with late fee notice,Medium,Pending Approval,Demo record,2026-08-25
+ACT0017,Growth,GRW-STRAT,Demo 0017,Increase inventory 10% before Diwali,Medium,Pending Approval,Demo record,2026-11-28
+ACT0018,Growth,GRW-STRAT,Demo 0018,Launch bulk discount tier 4,Low,Auto-Applied,Demo record,2026-11-28

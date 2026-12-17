@@ -1,0 +1,41 @@
+SupplierID,SupplierName,ContactPerson,ContactEmail,Phone,PrimaryCategory,ReliabilityScore
+SUP001,Demo Supplier SUP001,Demo SUP001,sup001@example.invalid,,Packaged Foods,3
+SUP002,Demo Supplier SUP002,Demo SUP002,sup002@example.invalid,,Men's Apparel,6
+SUP003,Demo Supplier SUP003,Demo SUP003,sup003@example.invalid,,Small Electronics,5
+SUP004,Demo Supplier SUP004,Demo SUP004,sup004@example.invalid,,Packaged Foods,4
+SUP005,Demo Supplier SUP005,Demo SUP005,sup005@example.invalid,,Cookware & Pots,3
+SUP006,Demo Supplier SUP006,Demo SUP006,sup006@example.invalid,,Fresh Groceries,4
+SUP007,Demo Supplier SUP007,Demo SUP007,sup007@example.invalid,,Small Electronics,6
+SUP008,Demo Supplier SUP008,Demo SUP008,sup008@example.invalid,,Fresh Groceries,6
+SUP009,Demo Supplier SUP009,Demo SUP009,sup009@example.invalid,,Cookware & Pots,6
+SUP010,Demo Supplier SUP010,Demo SUP010,sup010@example.invalid,,Kitchen Gadgets,7
+SUP011,Demo Supplier SUP011,Demo SUP011,sup011@example.invalid,,Fresh Groceries,5
+SUP012,Demo Supplier SUP012,Demo SUP012,sup012@example.invalid,,Cookware & Pots,8
+SUP013,Demo Supplier SUP013,Demo SUP013,sup013@example.invalid,,Men's Apparel,5
+SUP014,Demo Supplier SUP014,Demo SUP014,sup014@example.invalid,,Small Electronics,8
+SUP015,Demo Supplier SUP015,Demo SUP015,sup015@example.invalid,,Packaged Foods,4
+SUP016,Demo Supplier SUP016,Demo SUP016,sup016@example.invalid,,Cookware & Pots,4
+SUP017,Demo Supplier SUP017,Demo SUP017,sup017@example.invalid,,Women's Apparel,8
+SUP018,Demo Supplier SUP018,Demo SUP018,sup018@example.invalid,,Men's Apparel,3
+SUP019,Demo Supplier SUP019,Demo SUP019,sup019@example.invalid,,Kitchen Gadgets,4
+SUP020,Demo Supplier SUP020,Demo SUP020,sup020@example.invalid,,Cookware & Pots,4
+SUP021,Demo Supplier SUP021,Demo SUP021,sup021@example.invalid,,Men's Apparel,8
+SUP022,Demo Supplier SUP022,Demo SUP022,sup022@example.invalid,,Small Electronics,4
+SUP023,Demo Supplier SUP023,Demo SUP023,sup023@example.invalid,,Fresh Groceries,6
+SUP024,Demo Supplier SUP024,Demo SUP024,sup024@example.invalid,,Men's Apparel,4
+SUP025,Demo Supplier SUP025,Demo SUP025,sup025@example.invalid,,Small Electronics,4
+SUP026,Demo Supplier SUP026,Demo SUP026,sup026@example.invalid,,Cookware & Pots,7
+SUP027,Demo Supplier SUP027,Demo SUP027,sup027@example.invalid,,Kitchen Gadgets,8
+SUP028,Demo Supplier SUP028,Demo SUP028,sup028@example.invalid,,Large Appliances,8
+SUP029,Demo Supplier SUP029,Demo SUP029,sup029@example.invalid,,Women's Apparel,6
+SUP030,Demo Supplier SUP030,Demo SUP030,sup030@example.invalid,,Men's Apparel,4
+SUP031,Demo Supplier SUP031,Demo SUP031,sup031@example.invalid,,Large Appliances,6
+SUP032,Demo Supplier SUP032,Demo SUP032,sup032@example.invalid,,Large Appliances,10
+SUP033,Demo Supplier SUP033,Demo SUP033,sup033@example.invalid,,Cookware & Pots,7
+SUP034,Demo Supplier SUP034,Demo SUP034,sup034@example.invalid,,Small Electronics,8
+SUP035,Demo Supplier SUP035,Demo SUP035,sup035@example.invalid,,Fresh Groceries,6
+SUP036,Demo Supplier SUP036,Demo SUP036,sup036@example.invalid,,Fresh Groceries,8
+SUP037,Demo Supplier SUP037,Demo SUP037,sup037@example.invalid,,Cookware & Pots,7
+SUP038,Demo Supplier SUP038,Demo SUP038,sup038@example.invalid,,Packaged Foods,6
+SUP039,Demo Supplier SUP039,Demo SUP039,sup039@example.invalid,,Women's Apparel,6
+SUP040,Demo Supplier SUP040,Demo SUP040,sup040@example.invalid,,Kitchen Gadgets,9

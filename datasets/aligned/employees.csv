@@ -1,0 +1,26 @@
+EmployeeID,EmployeeName,JobRole,HireDate,TrainingCode,IsActive
+EMP01,Demo EMP01,Store Manager,2026-07-07,,1
+EMP02,Demo EMP02,Store Manager,2026-07-07,,1
+EMP03,Demo EMP03,Cashier,2026-07-07,,1
+EMP04,Demo EMP04,Logistics Coordinator,2026-07-07,,1
+EMP05,Demo EMP05,Logistics Coordinator,2026-07-07,,1
+EMP06,Demo EMP06,Cashier,2026-07-07,,1
+EMP07,Demo EMP07,Warehouse Associate,2026-07-07,,1
+EMP08,Demo EMP08,Store Manager,2026-07-07,,1
+EMP09,Demo EMP09,Sales Associate,2026-07-07,,1
+EMP10,Demo EMP10,Store Manager,2026-07-07,,1
+EMP11,Demo EMP11,Cashier,2026-07-07,,1
+EMP12,Demo EMP12,Store Manager,2026-07-07,,1
+EMP13,Demo EMP13,Sales Associate,2026-07-07,,1
+EMP14,Demo EMP14,Logistics Coordinator,2026-07-07,,1
+EMP15,Demo EMP15,Cashier,2026-07-07,,1
+EMP16,Demo EMP16,Warehouse Associate,2026-07-07,,1
+EMP17,Demo EMP17,Store Manager,2026-07-07,,1
+EMP18,Demo EMP18,Store Manager,2026-07-07,,1
+EMP19,Demo EMP19,Warehouse Associate,2026-07-07,,1
+EMP20,Demo EMP20,Warehouse Associate,2026-07-07,,1
+EMP21,Demo EMP21,Sales Associate,2026-07-07,,1
+EMP22,Demo EMP22,Store Manager,2026-07-07,,1
+EMP23,Demo EMP23,Cashier,2026-07-07,,1
+EMP24,Demo EMP24,Store Manager,2026-07-07,,1
+EMP25,Demo EMP25,Sales Associate,2026-07-07,,1
