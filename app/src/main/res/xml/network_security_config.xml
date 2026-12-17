@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hackathon/dev: the backend runs on the owner's PC over plain HTTP on the LAN.
+     For production, serve the backend over HTTPS and remove cleartext. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

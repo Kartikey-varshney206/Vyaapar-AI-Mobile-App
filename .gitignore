@@ -1,0 +1,52 @@
+# Secrets
+.env
+*.env
+!.env.example
+backend/.env
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Android / Gradle
+.gradle/
+build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Raw dataset archive (extracted CSVs are kept)
+datasets/datasets.zip
+
+# Backend runtime state (users, calls, approval decisions, research cache)
+backend/state/
+__pycache__/
+*.pyc
+
+# Kotlin / local scratch
+.kotlin/
+docs/dev-notes.md
+
+# Owner-supplied collection snapshot stays local unless publication is requested
+datasets/collections/
+VyapaarAI-debug.zip
+
+# Portable, downloaded development tunnel binary
+backend/tools/cloudflared.exe
+
+# Local task metadata and private diagnostic exports (not application source)
+.manus/
+docs/ui-smoke/
+docs/collection-agent-audit-output.txt
+docs/collection-live-agent-audit.json
+docs/collection-provider-check.json
+docs/collection-runtime-check.json
+docs/collection-repair-verification.json

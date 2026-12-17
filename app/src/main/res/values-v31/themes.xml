@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Vyapaar" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/forest</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowBackground">@color/forest_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/forest_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_fg</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/icon_background</item>
+    </style>
+</resources>

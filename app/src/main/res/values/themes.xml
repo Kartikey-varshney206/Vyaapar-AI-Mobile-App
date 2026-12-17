@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.Vyapaar" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#1E4D1F</item>
+        <item name="android:navigationBarColor">#F7F9FB</item>
+        <item name="android:windowBackground">@color/forest_dark</item>
+    </style>
+    <color name="surface">#F7F9FB</color>
+    <color name="forest">#1E4D1F</color>
+    <color name="forest_dark">#173D18</color>
+    <color name="lime">#A8E063</color>
+    <color name="icon_background">#E9F6EF</color>
+</resources>
