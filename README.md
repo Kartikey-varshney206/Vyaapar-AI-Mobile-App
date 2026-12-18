@@ -2,11 +2,13 @@
 
 Vyapaar AI is an Android workspace for small businesses. It combines a Kotlin and Jetpack Compose app with a FastAPI backend for dashboards, inventory, pricing, supplier workflows, collections, and ledger tasks.
 
-## v1.4 Excel baseline
+## v1.7 Supplier Orders
 
-This release adds downloadable Excel reports for Collections, supplier quotes, and market prices, plus after-call updates.
+- Role-based owner and supplier sign-in, invitations, and supplier onboarding.
+- Verified supplier call requests become approval requests for the called supplier. The owner sees the supplier-confirmed delivery time.
+- Product price comparison, Khata photo onboarding and search, voice integrations, and an authenticated browser workspace.
 
-Start the API with `backend/run_backend.bat`. Enter the backend address printed by the launcher in the Android app.
+Run [StartVyapaar.bat](StartVyapaar.bat) on Windows. Enter the printed Android **Backend URL** in **Profile → Backend URL → Save & test**. Use the separate browser URL for the web preview. See [web deployment](docs/web-hosting.md) for container and Cloudflare options.
 
 
 ## Build and configure

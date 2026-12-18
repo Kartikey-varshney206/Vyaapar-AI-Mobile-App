@@ -1,5 +1,15 @@
 # Vyapaar AI — debug APK test guide
 
+## Android with owner and supplier accounts
+
+Double-click [StartVyapaar.bat](StartVyapaar.bat) in the repository root to start Android, the Clover web preview, and the separate Collection gateway. Paste the **Backend URL** for the network your phone shares with the laptop into **Profile → Backend URL → Save & test**. Use the printed **Public web preview** link in a browser. The launcher reuses healthy services, reports each service's status, and leaves them running in the background while the laptop stays online. Rerun it when you need the current addresses.
+
+For Android without the public previews, use `StartAndroidBackend.bat`. Its window hosts the Android process. If an older demo backend occupies port 8000, close its launcher before starting Android.
+
+Use **SME Owner** for the Clover Enterprise account. Existing and new suppliers sign in after the owner generates a one-time invitation. Use **Dry run** in the Android Advisor to exercise the Master Agent without placing calls, searching Anakin, or saving a draft ledger entry.
+
+To verify role boundaries and agent call routing without dialing, run `python -B backend/scripts/check_android_workflows.py` from the repository root. It uses fixture recipients, simulated provider replies and temporary local state.
+
 ## Latest native UI build — 1 December 2026
 
 `VyapaarAI-live-excel-debug.apk` (version code 5, `1.4-live-excel`) adds **Home → Excel Files**, automatically maintained collection/supplier/pricing XLSX reports and offline phone copies. Use the [v1.4 Excel release guide](docs/live-excel-release-guide.md) for usage, update conditions and final verification results. The original green UI, splash and Ledger feature are retained. Earlier build evidence follows below.

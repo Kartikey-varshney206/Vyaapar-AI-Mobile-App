@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!backend/
+!backend/requirements.txt
+!backend/app/
+!backend/app/**/*.py
+!backend/clover_web/
+!backend/clover_web/**
+!datasets/
+!datasets/aligned/
+!datasets/aligned/*.csv
+!datasets/demo-collections/
+!datasets/demo-collections/**

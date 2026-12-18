@@ -15,11 +15,63 @@ $log = Join-Path $stateDir 'collection-tunnel.log'
 $stdout = Join-Path $stateDir 'collection-tunnel.stdout.log'
 $stderr = Join-Path $stateDir 'collection-tunnel.stderr.log'
 if ($Provider -eq 'Cloudflare' -and -not (Test-Path $cloudflared)) { throw 'Missing portable tools\cloudflared.exe; use -Provider SSH for the fallback.' }
-if (@(Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue).Count -gt 0) { throw 'Port 8001 already in use. Stop the existing Collection launcher before starting another.' }
 Start-Transcript -Path (Join-Path $stateDir 'collection-launcher.log') -Append | Out-Null
 
+function Stop-OrphanedCollectionServices {
+    $processFile = Join-Path $stateDir 'collection-service-processes.json'
+    $saved = $null
+    if (Test-Path $processFile) {
+        try { $saved = Get-Content $processFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+    }
+
+    $otherLaunchers = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.ProcessId -ne $PID -and (
+                ($_.CommandLine -notmatch '(?i)(?:^|\s)-Command\s' -and $_.CommandLine -match '(?i)(?:^|\s)-File\s+["'']?[^"'']*start_collection_services\.ps1') -or
+                ($saved -and $saved.launcher_pid -and [int]$_.ProcessId -eq [int]$saved.launcher_pid)
+            )
+        })
+    if ($otherLaunchers.Count -gt 0) {
+        $pids = ($otherLaunchers | ForEach-Object { $_.ProcessId }) -join ', '
+        throw "Another Collection launcher is already running (PID $pids). Close that window first before starting another."
+    }
+
+    $stopped = $false
+    $candidatePids = New-Object System.Collections.Generic.HashSet[int]
+    if ($saved) {
+        foreach ($k in @('gateway_pid', 'tunnel_pid')) {
+            if ($saved.$k) { [void]$candidatePids.Add([int]$saved.$k) }
+        }
+    }
+    foreach ($conn in @(Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue)) {
+        [void]$candidatePids.Add([int]$conn.OwningProcess)
+    }
+
+    $procs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        ($candidatePids.Contains([int]$_.ProcessId) -and ($_.CommandLine -like '*app.main:collection_tool_app*' -or $_.CommandLine -like '*127.0.0.1:8001*')) -or
+        ($_.Name -eq 'cloudflared.exe' -and $_.CommandLine -like '*127.0.0.1:8001*') -or
+        ($_.Name -eq 'python.exe' -and $_.CommandLine -like '*app.main:collection_tool_app*--port 8001*')
+    })
+    foreach ($p in $procs) {
+        try {
+            Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop
+            $stopped = $true
+        } catch {}
+    }
+    if ($stopped) {
+        Write-Host 'Stopped orphaned Collection gateway/tunnel from a previous closed window.'
+        for ($i = 0; $i -lt 15; $i++) {
+            if (@(Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue).Count -eq 0) { break }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+}
+
+Stop-OrphanedCollectionServices
+if (@(Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue).Count -gt 0) { throw 'Port 8001 already in use by another application. Stop it before starting Collection services.' }
+
 function Start-VyapaarMain {
-    Start-Process -FilePath $python -ArgumentList '-m uvicorn app.main:app --host 0.0.0.0 --port 8000' -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $stateDir 'collection-main.stdout.log') -RedirectStandardError (Join-Path $stateDir 'collection-main.stderr.log')
+    Start-Process -FilePath $python -ArgumentList '-m uvicorn app.android_server:app --host 0.0.0.0 --port 8000' -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $stateDir 'collection-main.stdout.log') -RedirectStandardError (Join-Path $stateDir 'collection-main.stderr.log')
 }
 function Wait-VyapaarHealth {
     for ($i=0; $i -lt 30; $i++) {
@@ -76,6 +128,7 @@ try {
     } else {
         $tunnel = Start-Process -FilePath $cloudflared -ArgumentList "tunnel --url http://127.0.0.1:8001 --protocol http2 --no-autoupdate --logfile `"$log`"" -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     }
+    @{gateway_pid=$gateway.Id; tunnel_pid=$tunnel.Id; url=$null; launcher_pid=$PID; main_pid=$(if($mainProcess){$mainProcess.Id}else{$null}); provider=$Provider} | ConvertTo-Json | Set-Content (Join-Path $stateDir 'collection-service-processes.json') -Encoding UTF8
     Write-Host 'Starting scoped Collection HTTPS. The main backend is NOT exposed by this tunnel.'
     $deadline = (Get-Date).AddMinutes(3)
     while ((Get-Date) -lt $deadline) {

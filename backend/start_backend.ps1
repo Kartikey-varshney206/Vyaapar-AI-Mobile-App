@@ -1,3 +1,4 @@
+param([switch]$AndroidRoles)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 . (Join-Path $PSScriptRoot 'show_backend_connections.ps1') -Library
@@ -5,7 +6,11 @@ Show-VyapaarBackendConnections
 
 $listeners = @(Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue)
 if ($listeners.Count -gt 0) {
-    if (Get-VyapaarBackendHealth) {
+    $health = Get-VyapaarBackendHealth
+    if ($health) {
+        if ($AndroidRoles -and -not $health.android_roles) {
+            throw 'Port 8000 is serving the older backend. Close its launcher, then run StartAndroidBackend.bat again.'
+        }
         Write-Host 'Vyapaar AI is already running on port 8000. Reusing it; no second backend was started.'
         Write-Host 'Network changes do not require restarting this all-interface backend.'
         exit 0
@@ -28,5 +33,6 @@ if ($dependenciesMissing) {
 }
 Write-Host 'Starting main API on all local interfaces, TCP 8000. Keep this window open.'
 Write-Host 'Wi-Fi, phone hotspot and Ethernet use the same backend; only the app connection URL changes.'
-& $python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+$entryPoint = if ($AndroidRoles) { 'app.android_server:app' } else { 'app.main:app' }
+& $python -m uvicorn $entryPoint --host 0.0.0.0 --port 8000
 if ($LASTEXITCODE -ne 0) { throw 'Backend exited with an error. Read the startup output above.' }
