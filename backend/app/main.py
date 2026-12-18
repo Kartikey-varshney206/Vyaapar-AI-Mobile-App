@@ -17,16 +17,18 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 import threading
 import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -38,17 +40,20 @@ from . import collection_connectivity as COLLECTION_CONNECTIVITY
 from .transcripts import call_view
 from .anakin_prices import run_research as run_anakin_research
 from .market_refresh import MarketRefresh
-from .ledger_entries import LedgerEntries
+from .ledger_entries import LedgerEntries, parse_receivable_statement
 from .excel_exports import ExcelExports
 from .post_call_sync import PostCallSync
+from .product_prices import ProductPrices
+from .khata import KhataPage, KhataStore, suggest_entries
 
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
 ALIGNED = ROOT / "datasets" / "aligned"
-STATE = BACKEND / "state"
-STATE.mkdir(exist_ok=True)
+STATE = Path(os.environ.get("VYAPAAR_STATE_DIR") or BACKEND / "state")
+STATE.mkdir(parents=True, exist_ok=True)
 LEDGER_ENTRIES = LedgerEntries(STATE / "ledger_entries.json")
 EXCEL_EXPORTS = ExcelExports(STATE / "excel_exports")
+KHATA = KhataStore(STATE / "khata.sqlite3")
 EXCEL_SYNC_DISABLED = False
 
 
@@ -66,7 +71,7 @@ def load_env() -> dict[str, str]:
 
 
 ENV = load_env()
-CFG = lambda k, d="": ENV.get(k) or d  # noqa: E731
+CFG = lambda k, d="": os.environ.get(k) or ENV.get(k) or d  # noqa: E731
 
 COLLECTION_AGENT = {"name": "Kartikey", "role": "Collections", "provider": "elevenlabs",
                     "id": CFG("ELEVENLABS_COLLECTION_AGENT_ID", "agent_collection_example")}
@@ -172,6 +177,7 @@ class Data:
 
 
 DATA = Data()
+PRODUCT_PRICES = ProductPrices(CFG, partial(run_anakin_research, compare_retailers=True))
 COLLECTIONS = CollectionStore(Path(CFG("COLLECTION_DATA_DIR", str(ROOT / "datasets" / "demo-collections"))))
 LOCK = threading.Lock()
 
@@ -713,6 +719,10 @@ def collection(invoice_id: str):
 # ---- ledger ------------------------------------------------------------------------
 @app.get("/api/ledger")
 def ledger(limit: int = 100):
+    return ledger_snapshot(limit, refresh_calls=True)
+
+
+def ledger_snapshot(limit: int, *, refresh_calls: bool):
     entries = []
     for i in DATA.t["invoices"]:
         entries.append({"date": i["InvoiceDate"], "type": "Sale invoice", "ref": i["InvoiceID"],
@@ -729,7 +739,8 @@ def ledger(limit: int = 100):
     pending = [x for x in entries if x["status"] == "Pending"]
     tot_in = sum(x["credit"] for x in entries)
     tot_out = sum(x["debit"] for x in entries)
-    ledger_calls = [call_view(refresh_call(c)) for c in calls_list() if c.get("purpose") == "LEDGER"]
+    ledger_calls = [call_view(refresh_call(c) if refresh_calls else c)
+                    for c in calls_list() if c.get("purpose") == "LEDGER"]
     drafts = [e for e in LEDGER_ENTRIES.list_entries() if e.get("status") == "PENDING_REVIEW"]
     return {"meta": DATA.meta(),
             "summary": {"sales_invoiced": round(tot_in, 2), "purchases": round(sum(float(p["TotalAmountSpent"]) for p in DATA.t["purchase_orders"]), 2),
@@ -877,6 +888,7 @@ def call_preview(body: CallIn):
             blocked.append(connectivity["reason"])
     return {"agent": f"{a['name']} ({a['role']})", "provider": provider, "user_data": user_data, "target": target,
             "config_blockers": blocked, "can_call": not blocked and not opted,
+            "blocked_reason": "This customer opted out of calls." if opted else None,
             "tool_connectivity": connectivity,
             "warning": "Dataset phones are synthetic and blocked. Use your own consenting test number. Collections uses a historical demo snapshot, not current verified debt."
                        + (" Configuration required: " + "; ".join(blocked) if blocked else "") + (" Customer opted out." if opted else "")}
@@ -886,12 +898,7 @@ def call_preview(body: CallIn):
 def make_call(body: CallIn):
     if not body.confirm:
         raise HTTPException(400, "Call requires explicit confirmation (confirm=true)")
-    phone = re.sub(r"[^\d+]", "", body.phone)
-    if not E164.match(phone):
-        raise HTTPException(400, "Phone must be E.164, e.g. +919876543210")
-    dataset_phones = {normalize_phone(c["Phone"]) for c in DATA.t["customers"]} | {normalize_phone(s["Phone"]) for s in DATA.t["suppliers"]} | COLLECTIONS.dataset_phones
-    if phone in dataset_phones:
-        raise HTTPException(400, "This number is from the demo dataset and is blocked (do-not-dial).")
+    phone = validate_call_phone(body.phone)
     user_data, target = build_call(body)
     if body.purpose == "COLLECTION":
         if COLLECTION_TOOLS.opted_out(target["customer_id"], phone):
@@ -914,15 +921,29 @@ def make_call(body: CallIn):
         EL_COLLECTION.submit(call, cfg, {**user_data, "secret__collection_tool_token": token})
         save_call(call)
         return call
-    key, agent = CFG("BOLNA_API_KEY"), BOLNA_AGENTS.get(body.purpose)
+    return submit_bolna_call(body.purpose, phone, user_data, target, body.language)
+
+
+def validate_call_phone(value):
+    phone = re.sub(r"[^\d+]", "", value)
+    if not E164.match(phone):
+        raise HTTPException(400, "Phone must be E.164, e.g. +919876543210")
+    dataset_phones = {normalize_phone(c["Phone"]) for c in DATA.t["customers"]} | {normalize_phone(s["Phone"]) for s in DATA.t["suppliers"]} | COLLECTIONS.dataset_phones
+    if phone in dataset_phones:
+        raise HTTPException(400, "This number is from the demo dataset and is blocked (do-not-dial).")
+    return phone
+
+
+def submit_bolna_call(purpose, phone, user_data, target, language=None):
+    key, agent = CFG("BOLNA_API_KEY"), BOLNA_AGENTS.get(purpose)
     if not key or not agent or not agent["id"]:
         raise HTTPException(503, "Bolna not configured for this agent")
     payload = {"agent_id": agent["id"], "recipient_phone_number": phone, "user_data": user_data}
     if CFG("BOLNA_FROM_PHONE_NUMBER"):
         payload["from_phone_number"] = CFG("BOLNA_FROM_PHONE_NUMBER")
-    if body.language:
-        payload["agent_data"] = {"language": body.language}
-    call = {"id": uuid.uuid4().hex[:12], "purpose": body.purpose, "agent": agent["name"], "agent_role": agent["role"],
+    if language:
+        payload["agent_data"] = {"language": language}
+    call = {"id": uuid.uuid4().hex[:12], "purpose": purpose, "agent": agent["name"], "agent_role": agent["role"],
             "provider": "bolna", "agent_id": agent["id"],
             "phone": phone, "target": target, "user_data": user_data, "status": "SUBMITTING",
             "created_at": datetime.now().isoformat(timespec="seconds"), "execution_id": None,
@@ -978,6 +999,10 @@ def refresh_call(call, force_excel=False):
                 call.pop("excel_transcript_needs_verification", None)
                 call["excel_transcript_verified"] = True
                 call["excel_transcript_source"] = "authenticated-bolna-execution"
+                if raw == "completed" and call.get("target", {}).get("order_workflow") == "request_supplier_approval":
+                    call["supplier_order_transcript_final"] = True
+            if raw == "completed" and call.get("target", {}).get("order_workflow") == "request_supplier_approval":
+                call.setdefault("excel_finalization_started_at", datetime.now().astimezone().isoformat())
             mark_excel_ready(call)
             save_call(call)
     except httpx.HTTPError:
@@ -1071,6 +1096,77 @@ def advisor_context():
         "Top overdue: " + "; ".join(f"{r['shop_name']} {inr(r['amount'])} {r['days_overdue']} days" for r in top) + ".")}
 
 
+class ProductPriceRequest(BaseModel):
+    query: str = Field(default="", max_length=160)
+
+
+@app.post("/api/product-prices/check")
+def check_product_prices(body: ProductPriceRequest):
+    query = " ".join(body.query.split())
+    if query:
+        names = [query]
+    else:
+        quantity = defaultdict(float)
+        for sale in DATA.t["sales_raw"]:
+            quantity[sale["ProductID"]] += float(sale["Quantity"])
+        ranked = sorted(DATA.products.values(), key=lambda product: -quantity[product["ProductID"]])
+        # Single-unit catalog variants are more directly comparable across retailers.
+        names = []
+        for product in ranked:
+            name = product["ProductName"]
+            pack = re.search(r"\s*\(pack of (\d+)\)\s*$", name, re.I)
+            if pack and pack.group(1) != "1":
+                continue
+            name = name[:pack.start()].strip() if pack else name
+            if name not in names:
+                names.append(name)
+            if len(names) == 3:
+                break
+    try:
+        return PRODUCT_PRICES.check(names)
+    except RuntimeError as error:
+        raise HTTPException(503, str(error)) from error
+
+
+class KhataShopRequest(BaseModel):
+    name: str = Field(max_length=160)
+
+
+class KhataSuggestionRequest(BaseModel):
+    text: str = Field(max_length=16000)
+
+
+@app.post("/api/khata/shops")
+def create_khata_shop(body: KhataShopRequest):
+    if not body.name.strip():
+        raise HTTPException(400, "Enter the shop name.")
+    return KHATA.create_shop(body.name.strip())
+
+
+@app.post("/api/khata/suggest")
+def suggest_khata_rows(body: KhataSuggestionRequest):
+    return suggest_entries(body.text)
+
+
+@app.post("/api/khata/pages")
+def save_khata_page(body: KhataPage, token: str = Header(default="", alias="X-Khata-Token")):
+    try:
+        return KHATA.save(token, body)
+    except PermissionError as error:
+        raise HTTPException(401, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@app.get("/api/khata/search")
+def search_khata(q: str = Query(default="", max_length=160),
+                 token: str = Header(default="", alias="X-Khata-Token")):
+    try:
+        return KHATA.search(token, q)
+    except PermissionError as error:
+        raise HTTPException(401, str(error)) from error
+
+
 class ChatIn(BaseModel):
     message: str
     owner_name: Optional[str] = None
@@ -1099,12 +1195,36 @@ def _find_product(msg):
 
 
 @app.post("/api/advisor/chat")
-def advisor_chat(body: ChatIn):
+def advisor_chat(body: ChatIn, khata_token: Annotated[str, Header(alias="X-Khata-Token")] = ""):
+    return route_advisor(body, khata_token)
+
+
+def route_advisor(body: ChatIn, khata_token: str = "", *, dry_run: bool = False):
     """Boss Agent router: picks the specialist agent and answers from its real output."""
     msg = body.message.strip()
     ml = msg.lower()
     trace = []
-    note = LEDGER_ENTRIES.capture_statement(msg, "BOSS_CHAT", body.message_id)
+    if khata_token and re.search(r"\b(?:khata|hisaab|hisab)\b|खाता|हिसाब", ml):
+        query = re.sub(
+            r"\b(?:please|show|find|search|look|up|what|is|was|are|does|how|much|who|the|my|me|of|on|for|"
+            r"from|in|khata|hisaab|hisab|transactions?|entries|entry|records?|owes?|balance|total|dues?)\b|खाता|हिसाब",
+            " ", ml
+        )
+        query = " ".join(re.findall(r"[^\W_]+(?:[.,/-][^\W_]+)*", query))[:160]
+        matches = search_khata(query, khata_token)
+        lines = [" · ".join(value for value in (
+            row["party"], row["entry_date"], row["details"][:160],
+            f"₹{row['amount']}" if row["amount"] else "", row["direction"]) if value)
+            for row in matches["entries"][:8]]
+        if not lines:
+            lines = [page["text"][:250] for page in matches["pages"][:3]]
+        return {"agent": "ledger", "text": "Saved khata entries:\n" + "\n".join(lines) if lines
+                else "I couldn't find a matching entry in your saved khata.",
+                "data": None, "trace": [{"agent": "Khata", "detail": "Onboarded shop records"}]}
+    if dry_run and parse_receivable_statement(msg):
+        return {"agent": "ledger", "text": "Ledger routing matched a receivable statement. Dry run skipped saving it.",
+                "trace": [{"agent": "Ledger Agent", "detail": "Draft entry preview"}]}
+    note = {} if dry_run else LEDGER_ENTRIES.capture_statement(msg, "BOSS_CHAT", body.message_id)
     if note.get("entry"):
         entry = note["entry"]
         amount_display = inr(int(entry["amount"]))
@@ -1132,6 +1252,9 @@ def advisor_chat(body: ChatIn):
         if not p:
             return {"agent": "price", "text": "Which product should I research? Tell me the product name.",
                     "data": None, "trace": [{"agent": "Price Advisor", "detail": "product not identified"}]}
+        if dry_run:
+            return {"agent": "price", "text": f"Price Advisor would research {p['ProductName']} in Anakin.",
+                    "trace": [{"agent": "Price Advisor", "detail": "Dry run skipped the external search"}]}
         r = research(ResearchIn(product_id=p["ProductID"]))
         trace.append({"agent": "Price Advisor", "detail": f"Anakin search · {len(r.get('sources', []))} sources"})
         text = (r["summary"]["insight"] if r.get("summary") else
@@ -1156,7 +1279,7 @@ def advisor_chat(body: ChatIn):
                 f". Source: supplied demo collection snapshot as of {COLLECTIONS.as_of}; not current debt. Kartikey uses ElevenLabs–Twilio for consenting test calls after configuration and confirmation.")
         return {"agent": "collection", "text": text, "data": {"items": top}, "trace": trace}
     if re.search(r"ledger|khata|entries|expense|hisab", ml):
-        lg = ledger(limit=5)
+        lg = ledger_snapshot(limit=5, refresh_calls=not dry_run)
         sm = lg["summary"]
         trace.append({"agent": "Ledger Agent", "detail": f"{sm['pending_entries']} pending entries"})
         text = (f"Ledger: sales invoiced {inr(sm['sales_invoiced'])}, purchases {inr(sm['purchases'])}, "

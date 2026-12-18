@@ -21,7 +21,7 @@ data class Health(
 )
 
 data class LoginRequest(val name: String, val email: String, @SerializedName("business_name") val businessName: String?)
-data class User(val name: String, val email: String, @SerializedName("business_name") val businessName: String)
+data class User(val name: String, val email: String, @SerializedName("business_name") val businessName: String, val role: String = "owner")
 data class LoginResponse(val token: String, val user: User)
 
 data class Kpi(
@@ -154,7 +154,9 @@ data class CallRequest(
     @SerializedName("business_name") val businessName: String? = null, val language: String? = null,
 )
 data class CallPreview(val agent: String, @SerializedName("user_data") val userData: Map<String, String>, val target: Map<String, String>, val warning: String,
-    val provider: String? = null, @SerializedName("can_call") val canCall: Boolean = true)
+    val provider: String? = null, @SerializedName("can_call") val canCall: Boolean = true,
+    @SerializedName("config_blockers") val configBlockers: List<String>? = null,
+    @SerializedName("blocked_reason") val blockedReason: String? = null)
 data class CallRecord(
     val id: String, val purpose: String, val agent: String, @SerializedName("agent_role") val agentRole: String,
     val phone: String, val target: Map<String, String>?, val status: String,

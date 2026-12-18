@@ -12,8 +12,8 @@ android {
         applicationId = "com.vyapaar.ai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4-live-excel"
+        versionCode = 8
+        versionName = "1.7-supplier-orders"
         // Non-secret config only. The backend holds every API key.
         // Phone on same Wi-Fi as the PC -> PC LAN IP. Emulator -> http://10.0.2.2:8000/
         buildConfigField("String", "DEFAULT_API_BASE_URL", "\"http://10.0.2.2:8000/\"")
@@ -53,6 +53,8 @@ dependencies {
     implementation(libs.retrofit.gson)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
     testImplementation("junit:junit:4.13.2")
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

@@ -25,6 +25,7 @@ import com.vyapaar.ai.ui.screens.*
 import com.vyapaar.ai.ui.theme.V
 import com.vyapaar.ai.ui.theme.VyapaarTheme
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 class VyapaarApp : Application() {
     lateinit var container: AppContainer
@@ -69,11 +70,15 @@ object R0 {
     const val CALLS = "calls"; const val PROFILE = "profile"; const val PRICE = "price"; const val GROWTH = "growth"
     const val SUPPLIERS = "suppliers"; const val COLLECTIONS = "collections"; const val LEDGER = "ledger"; const val APPROVALS = "approvals"
     const val EXCEL = "excel"
+    const val PRODUCT_PRICES = "product-prices"
+    const val ONBOARDING = "onboarding"
+    const val SUPPLIER_INSIGHTS = "supplier-insights"
+    const val DELIVERIES = "deliveries"
 }
 
 private val bottomItems = listOf(
     NavItem(R0.HOME, "Home", Icons.Filled.GridView),
-    NavItem(R0.AGENTS, "Agents", Icons.Filled.Hub),
+    NavItem(R0.SUPPLIERS, "Suppliers", Icons.Filled.Storefront),
     NavItem(R0.ADVISOR, "Advisor", Icons.Filled.GraphicEq),
     NavItem(R0.CALLS, "Calls", Icons.Filled.Call),
     NavItem(R0.PROFILE, "Profile", Icons.Filled.Person),
@@ -83,35 +88,55 @@ private val bottomItems = listOf(
 fun Root() {
     val container = LocalContainer.current
     val user by container.session.user.collectAsState()
+    val scope = rememberCoroutineScope()
+    when (user?.role) {
+        null -> LoginScreen(onDone = {})
+        "supplier" -> SupplierWorkspaceScreen(onLogout = {
+            scope.launch {
+                try { container.repo.call { androidLogout() } }
+                finally { container.session.logout() }
+            }
+        })
+        "owner" -> OwnerNavigation(onLogout = {
+            scope.launch {
+                try { container.repo.call { androidLogout() } }
+                finally { container.session.logout() }
+            }
+        })
+    }
+}
+
+@Composable
+private fun OwnerNavigation(onLogout: () -> Unit) {
+    val container = LocalContainer.current
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val showBar = user != null && bottomItems.any { it.route == route }
+    val showBar = bottomItems.any { it.route == route }
 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(user, lifecycle) {
-        if (user != null) {
-            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-                while (kotlinx.coroutines.currentCoroutineContext().isActive) {
-                    container.excel.sync()
-                    kotlinx.coroutines.delay(6_000)
-                }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                container.excel.sync()
+                kotlinx.coroutines.delay(6_000)
             }
         }
     }
 
     Scaffold(containerColor = V.Surface, contentWindowInsets = WindowInsets(0)) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
-            NavHost(nav, startDestination = if (user == null) R0.LOGIN else R0.HOME) {
-                composable(R0.LOGIN) { LoginScreen(onDone = { nav.navigate(R0.HOME) { popUpTo(0) } }) }
+            NavHost(nav, startDestination = R0.HOME) {
                 composable(R0.HOME) { DashboardScreen(nav) }
                 composable(R0.AGENTS) { AgentsScreen(nav) }
                 composable(R0.ADVISOR) { AdvisorScreen(nav) }
                 composable(R0.CALLS) { CallsScreen(nav) }
-                composable(R0.PROFILE) { ProfileScreen(nav, onLogout = { container.session.logout(); nav.navigate(R0.LOGIN) { popUpTo(0) } }) }
+                composable(R0.PROFILE) { ProfileScreen(nav, onLogout = onLogout) }
                 composable(R0.PRICE) { PriceAdvisorScreen(nav) }
                 composable(R0.GROWTH) { GrowthScreen(nav) }
-                composable(R0.SUPPLIERS) { SuppliersScreen(nav) }
+                composable(R0.SUPPLIERS) { SupplierDirectoryScreen(nav) }
+                composable(R0.SUPPLIER_INSIGHTS) { SuppliersScreen(nav) }
+                composable(R0.DELIVERIES) { OwnerDeliveriesScreen(nav) }
                 composable("supplier/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
                     SupplierDetailScreen(nav, it.arguments?.getString("id") ?: "")
                 }
@@ -122,6 +147,8 @@ fun Root() {
                 composable(R0.LEDGER) { LedgerScreen(nav) }
                 composable(R0.APPROVALS) { ApprovalsScreen(nav) }
                 composable(R0.EXCEL) { ExcelFilesScreen(nav) }
+                composable(R0.PRODUCT_PRICES) { ProductPricesScreen(nav) }
+                composable(R0.ONBOARDING) { KhataOnboardingScreen(nav) }
             }
             if (showBar) {
                 PillBottomNav(bottomItems, route, onSelect = { r -> nav.goTab(r) }, modifier = Modifier.align(Alignment.BottomCenter))

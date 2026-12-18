@@ -2,6 +2,10 @@ import unittest
 from app.anakin_prices import _product_quote, _extract_quote
 
 class AttributionTests(unittest.TestCase):
+    def test_coupon_amount_before_listing_is_not_the_product_price(self):
+        raw = {"title": "Amul Gold Milk 1L", "snippet": "₹ 1 off\nAmul Gold Milk 1L\n₹86"}
+        self.assertEqual(_product_quote("Amul Milk 1L", raw), (86, "₹86"))
+
     def quote(self, snippet, title='Tomato', name='Tomato 1kg (Pack of 1)', url='https://shop.example/tomato'):
         return _product_quote(name, {'title':title,'snippet':snippet,'url':url})
     def test_delivery_fee_is_not_product_price(self):

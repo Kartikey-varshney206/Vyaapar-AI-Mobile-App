@@ -37,10 +37,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 // ===================== Call confirmation sheet =====================
-data class CallTarget(val purpose: String, val targetId: String, val title: String)
+data class CallTarget(val purpose: String, val targetId: String, val title: String, val supplierOrder: SupplierOrderCall? = null)
 
 class CallSheetViewModel(private val c: AppContainer, val t: CallTarget) : ViewModel() {
-    var phone by mutableStateOf(c.session.testPhone)
+    var phone by mutableStateOf(t.supplierOrder?.recipientPhone ?: c.session.testPhone)
     var preview by mutableStateOf<UiState<CallPreview>>(UiState.Loading)
     var placing by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -59,15 +59,18 @@ class CallSheetViewModel(private val c: AppContainer, val t: CallTarget) : ViewM
 
     fun loadPreview() = viewModelScope.launch {
         preview = UiState.Loading
-        c.repo.call { callPreview(req(false)) }.fold({ preview = UiState.Success(it) }, { preview = UiState.Error(it.message ?: "") })
+        c.repo.call { t.supplierOrder?.let { previewSupplierOrderCall(it) } ?: callPreview(req(false)) }
+            .fold({ preview = UiState.Success(it) }, { preview = UiState.Error(it.message ?: "") })
     }
 
     fun place(onPlaced: (CallRecord) -> Unit) {
+        if (placing || (preview as? UiState.Success)?.data?.canCall != true) return
         if (!Regex("^\\+[1-9]\\d{7,14}$").matches(phone.replace(" ", ""))) { error = "Enter the number in +91XXXXXXXXXX format"; return }
         placing = true; error = null
-        c.session.testPhone = phone.replace(" ", "")
+        if (t.supplierOrder == null) c.session.testPhone = phone.replace(" ", "")
         viewModelScope.launch {
-            c.repo.call { call(req(true).copy(phone = phone.replace(" ", ""))) }
+            c.repo.call { t.supplierOrder?.let { submitSupplierOrderCall(it.copy(confirm = true)) }
+                ?: call(req(true).copy(phone = phone.replace(" ", ""))) }
                 .onSuccess {
                     placing = false
                     if (it.status == "FAILED") error = "${it.provider ?: "Call provider"}: ${it.error}"
@@ -85,7 +88,7 @@ class CallSheetViewModel(private val c: AppContainer, val t: CallTarget) : ViewM
 @Composable
 fun CallSheet(target: CallTarget, onDismiss: () -> Unit, onPlaced: (CallRecord) -> Unit) {
     val c = LocalContainer.current
-    val vm: CallSheetViewModel = viewModel(key = "call-${target.purpose}-${target.targetId}") { CallSheetViewModel(c, target) }
+    val vm: CallSheetViewModel = viewModel(key = "call-${target.purpose}-${target.targetId}-${target.supplierOrder?.hashCode()}") { CallSheetViewModel(c, target) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = V.Surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(target.title, style = MaterialTheme.typography.titleLarge)
@@ -99,18 +102,22 @@ fun CallSheet(target: CallTarget, onDismiss: () -> Unit, onPlaced: (CallRecord) 
                         p.data.userData.forEach { (k, v) -> KeyValue(k.replace('_', ' '), v) }
                     }
                     if (!p.data.canCall) {
-                        Text("Calling is unavailable. Check the backend connection and agent configuration, then retry.",
-                            style = MaterialTheme.typography.labelSmall.copy(color = V.NegText))
+                        Text("Calling is unavailable", style = MaterialTheme.typography.titleSmall.copy(color = V.NegText))
+                        val reasons = listOfNotNull(p.data.blockedReason) + p.data.configBlockers.orEmpty()
+                        reasons.ifEmpty { listOf(p.data.warning) }.forEach { reason ->
+                            Text(reason, style = MaterialTheme.typography.bodySmall.copy(color = V.NegText))
+                        }
                         OutlinePill("Refresh connection", trailing = Icons.Filled.Refresh) { vm.loadPreview() }
                     }
                 }
             }
-            OutlinedTextField(vm.phone, { vm.phone = it }, label = { Text("Number to call (E.164)") }, singleLine = true,
+            OutlinedTextField(vm.phone, { vm.phone = it }, label = { Text("Number to call (E.164)") }, singleLine = true, readOnly = target.supplierOrder != null,
                 leadingIcon = { Icon(Icons.Filled.Phone, null, tint = V.Primary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
             vm.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = V.NegText)) }
             val providerName = if (target.purpose == "COLLECTION") "ElevenLabs–Twilio" else "Bolna"
-            Text("A real phone call will be requested through $providerName when you confirm. Use a consenting test recipient.", style = MaterialTheme.typography.bodySmall)
+            Text(if (target.supplierOrder != null) "Confirm to call the supplier through $providerName."
+                else "A real phone call will be requested through $providerName when you confirm. Use a consenting test recipient.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f).height(46.dp)) { Text("Cancel") }
                 PillButton(if (vm.placing) "Placing…" else "Confirm & call", Icons.Filled.Call, Modifier.weight(1f), enabled = !vm.placing && (vm.preview as? UiState.Success)?.data?.canCall == true) { vm.place(onPlaced) }

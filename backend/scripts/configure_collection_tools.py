@@ -1,5 +1,6 @@
 """Configure Collection tools for the current scoped HTTPS URL. Never place calls."""
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -18,6 +19,8 @@ from app.collection_transport import PublicGatewayTransport
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", required=True)
 parser.add_argument("--url-only", action="store_true", help="Refresh the two tool URLs only; preserve the running dialogue configuration")
+parser.add_argument("--refresh-tool-secret", action="store_true",
+                    help="Create a dedicated Collection secret if the backend tool key has changed")
 args = parser.parse_args()
 url = args.url.rstrip("/")
 parts = urlsplit(url)
@@ -44,8 +47,8 @@ def request(method, path, payload=None):
         # Never print a response that could echo a secret header value.
         try:
             detail = r.json().get("detail")
-            if isinstance(detail, list):
-                explanation = [{"loc": e.get("loc"), "msg": e.get("msg")} for e in detail]
+            if isinstance(detail, dict) and re.fullmatch(r"[a-z_]{1,48}", str(detail.get("status", ""))):
+                explanation = detail["status"]
             else:
                 explanation = "Check API key permissions and request schema"
         except ValueError:
@@ -61,11 +64,13 @@ if not backup.exists():
 if not args.url_only:
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     (STATE / ("collection_agent_backup_" + timestamp + ".json")).write_text(json.dumps(agent, indent=2), encoding="utf-8")
-if len(CFG("COLLECTION_TOOL_API_KEY")) < 32:
+tool_key = CFG("COLLECTION_TOOL_API_KEY")
+if len(tool_key) < 32:
     raise SystemExit("Backend Collection tool key missing/too short")
-if not state.get("secret_id"):
-    secret = request("POST", "/secrets", {"type": "new", "name": "Vyapaar Collection Tool Auth", "value": CFG("COLLECTION_TOOL_API_KEY")})
-    state["secret_id"] = secret["secret_id"]
+key_fingerprint = hashlib.sha256(tool_key.encode()).hexdigest()
+if not state.get("secret_id") or (args.refresh_tool_secret and state.get("tool_key_fingerprint") != key_fingerprint):
+    secret = request("POST", "/secrets", {"type": "new", "name": "Vyapaar Collection Tool Auth", "value": tool_key})
+    state.update(secret_id=secret["secret_id"], tool_key_fingerprint=key_fingerprint)
     save()
 
 ids = {"customer_id": {"type": "string", "dynamic_variable": "customer_id"},
@@ -88,14 +93,26 @@ for field, description in {
 specs = {
     "get_collection_context": (context, ["customer_id", "invoice_id", "identity_confirmed", "convenient_to_speak"], "Only after intended-person confirmation and convenience agreement, verify this call's selected invoice/customer from the backend. Do not discuss amount/due date until verified=true. This is a historical demo snapshot, not current debt verification."),
     "record_collection_outcome": (outcome, ["customer_id", "invoice_id", "outcome"], "Record only actual customer reports/requests. Never change balances, mark paid or approve settlement/extensions. Financial outcomes need a prior successful context lookup. Promises require customer date and amount. Claim saving only when success=true.")}
+if args.url_only and any(not state["tools"].get(name) for name in specs):
+    raise SystemExit("Both existing Collection tools are required for a transport refresh")
+
 for name, (properties, required, description) in specs.items():
+    old_id = state["tools"].get(name)
+    tool_url = url + "/api/collection-tools/" + name
+    if args.url_only:
+        config = request("GET", "/tools/" + old_id)["tool_config"]
+        api_schema = config["api_schema"]
+        api_schema["url"] = tool_url
+        api_schema["request_headers"]["X-Collection-Tool-Key"] = {"secret_id": state["secret_id"]}
+        request("PATCH", "/tools/" + old_id, {"tool_config": config})
+        continue
+
     config = {"type": "webhook", "name": name, "description": description,
               "response_timeout_secs": 10, "execution_mode": "immediate", "follow_redirects": False,
-              "api_schema": {"url": url + "/api/collection-tools/" + name, "method": "POST", "content_type": "application/json",
+              "api_schema": {"url": tool_url, "method": "POST", "content_type": "application/json",
                  "request_headers": {"X-Collection-Tool-Key": {"secret_id": state["secret_id"]},
                                      "X-Collection-Session": {"variable_name": "secret__collection_tool_token"}},
                  "request_body_schema": {"type": "object", "properties": properties, "required": required}}}
-    old_id = state["tools"].get(name)
     result = request("PATCH" if old_id else "POST", "/tools/" + old_id if old_id else "/tools", {"tool_config": config, "response_mocks": []})
     state["tools"][name] = result["id"]
     save()

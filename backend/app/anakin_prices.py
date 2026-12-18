@@ -72,6 +72,11 @@ def _extract_quote(text: str) -> Optional[tuple[float, str]]:
         value = float(match.group("value").replace(",", ""))
         if value <= 0 or not math.isfinite(value):
             continue
+        before = text[max(0, match.start() - 24):match.start()]
+        after = text[match.end():match.end() + 24]
+        if (re.search(r"\b(?:save|discount(?: of)?|cashback(?: of)?|savings(?: of)?)[ \t]*[:(-]?[ \t]*$", before, re.I)
+                or re.match(r"[ \t]*(?:off|cashback|discount|savings)\b", after, re.I)):
+            continue
         # Avoid obvious monthly EMI/shipping figures when the returned text
         # puts the marker immediately in a non-product-price context.
         around = text[max(0, match.start() - 32): match.end() + 48].lower()
@@ -101,7 +106,8 @@ def _product_quote(name: str, raw: Mapping[str, Any]) -> Optional[tuple[float, s
     snippet = re.split(r"similar products|related products|recommended with|you may also like|top 10 products|why shop from|shipping policy", snippet, maxsplit=1, flags=re.I)[0]
     base_name = re.sub(r"\([^)]*\)", "", name)
     identity = UNIT_RE.sub(" ", base_name)
-    words = [w.lower() for w in re.findall(r"[^\W\d_]+", identity) if len(w) > 1 and w.lower() not in {"pack", "of", "and", "with", "pcs", "pieces", "units"}]
+    words = [w.lower() for w in re.findall(r"[^\W_]+", identity)
+             if (len(w) > 1 or w.isdecimal()) and w.lower() not in {"pack", "of", "and", "with", "pcs", "pieces", "units"}]
     def matches(value):
         return bool(words) and all(re.search(r"\b" + re.escape(w) + r"(?:s|es)?\b", value, re.I) for w in words)
     expected = _units(base_name)
@@ -158,7 +164,7 @@ def _failed(name: str, product_id: Optional[str], prompt: str, started: str, err
     }
 
 
-def run_research(product: Any, cfg: Any, *, client: Any = httpx) -> dict[str, Any]:
+def run_research(product: Any, cfg: Any, *, client: Any = httpx, compare_retailers: bool = False) -> dict[str, Any]:
     """Run one exact-product Anakin search and return the legacy response shape.
 
     ``product`` may be a DATA.products row or a plain product name. ``cfg`` may
@@ -170,6 +176,8 @@ def run_research(product: Any, cfg: Any, *, client: Any = httpx) -> dict[str, An
     if not name:
         return _failed("", product_id, "", _now_iso(), "product name is required")
     prompt = f"{name} price in India buy online"
+    if compare_retailers:
+        prompt += " across different online stores and marketplaces, with prices for the exact product and pack size"
     started = _now_iso()
     key = _cfg(cfg, "ANAKIN_API_KEY")
     if not key:
@@ -179,7 +187,7 @@ def run_research(product: Any, cfg: Any, *, client: Any = httpx) -> dict[str, An
         response = client.post(
             f"{base}/search",
             headers={"X-API-Key": key, "Content-Type": "application/json"},
-            json={"prompt": prompt, "limit": 10},
+            json={"prompt": prompt, "limit": 20 if compare_retailers else 10},
             timeout=60,
         )
         response.raise_for_status()

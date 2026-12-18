@@ -1,4 +1,4 @@
-"""Application-owned post-call monitor. Only credentialed reads, never creates calls."""
+"""Application-owned post-call monitor. Never initiates phone calls."""
 from datetime import datetime, timezone
 import threading
 import time
@@ -26,6 +26,7 @@ class PostCallSync:
         self.thread = None
         self.backfilled = set()
         self.last_error, self.last_check = None, None
+        self.after_refresh = None
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -55,13 +56,18 @@ class PostCallSync:
             backfill = (status == "COMPLETED" and call.get("purpose") in {"COLLECTION", "SUPPLIER"}
                         and not call.get("excel_transcript_verified") and call["id"] not in self.backfilled)
             final_age = age_seconds({"created_at": call.get("excel_finalization_started_at")})
-            final_retry = status == "COMPLETED" and call.get("excel_ready") is False and final_age is not None and final_age <= 300
+            order_needs_final = (call.get("target", {}).get("order_workflow") == "request_supplier_approval"
+                                 and not call.get("supplier_order_transcript_final"))
+            final_retry = (status == "COMPLETED" and (call.get("excel_ready") is False or order_needs_final)
+                           and final_age is not None and final_age <= 300)
             if active or backfill or final_retry or call.get("excel_transcript_needs_verification"):
                 try:
                     self.refresh(call, force_excel=backfill or final_retry or bool(call.get("excel_transcript_needs_verification")))
                 finally:
                     if backfill:
                         self.backfilled.add(call["id"])
+        if self.after_refresh:
+            self.after_refresh()
         self.export()
         self.last_check = datetime.now(timezone.utc).isoformat(timespec="seconds")
         self.last_error = None

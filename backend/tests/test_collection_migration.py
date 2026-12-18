@@ -25,8 +25,8 @@ class CollectionMigrationTests(unittest.TestCase):
             "COLLECTION_TOOL_API_KEY": "test-tool-auth-key-32-characters-long",
             "COLLECTION_TOOLS_PUBLIC_URL": "https://tools.example.test",
             "ELEVENLABS_COLLECTION_TOOLS_READY": "true",
-            "BOLNA_API_KEY": "unit-test-bolna-not-real",
             "ELEVENLABS_AGENT_ID": "boss-test-agent",
+            "BOLNA_API_KEY": "unit-test-bolna-not-real",
         })
         self.env.start()
         self.client = TestClient(main.app)

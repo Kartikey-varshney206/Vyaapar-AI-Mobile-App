@@ -56,6 +56,7 @@ class AdvisorViewModel(private val c: AppContainer, app: Application) : ViewMode
     var input by mutableStateOf("")
     var messages by mutableStateOf(listOf(ChatMsg(false, "Namaste! I'm your Vyapaar AI Advisor. Ask about sales, prices, suppliers, dues, ledger or approvals — or tap the mic to talk.", "advisor")))
     var thinking by mutableStateOf(false)
+    var dryRun by mutableStateOf(false)
     var voiceError by mutableStateOf<String?>(null)
     var voiceStarting by mutableStateOf(false)
         private set
@@ -88,8 +89,10 @@ class AdvisorViewModel(private val c: AppContainer, app: Application) : ViewMode
         val t = text.trim(); if (t.isBlank() || thinking) return
         input = ""; messages = messages + ChatMsg(true, t); thinking = true
         viewModelScope.launch {
-            c.repo.call { chat(ChatRequest(t, c.session.user.value?.name)) }
-                .onSuccess { messages = messages + ChatMsg(false, it.text, it.agent, it.trace) }
+            val checking = dryRun
+            val request = ChatRequest(t, c.session.user.value?.name)
+            c.repo.call { if (checking) advisorDryRun(request) else chat(request, c.session.khataShop?.token) }
+                .onSuccess { messages = messages + ChatMsg(false, (if (checking) "Dry run · " else "") + it.text, it.agent, it.trace) }
                 .onFailure { messages = messages + ChatMsg(false, "⚠ ${it.message}", "error") }
             thinking = false
         }
@@ -168,6 +171,7 @@ private fun ChatPane(vm: AdvisorViewModel, nav: NavHostController) {
             if (vm.thinking) item { Text("Advisor is delegating…", style = MaterialTheme.typography.bodySmall) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinePill("Dry run", selected = vm.dryRun) { if (!vm.thinking) vm.dryRun = !vm.dryRun }
             suggestions.forEach { s -> OutlinePill(s) { vm.send(s) } }
         }
         Row(Modifier.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
